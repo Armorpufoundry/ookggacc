@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}VPN admin{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: { 950: "#0b1020", 900: "#0f172a", 800: "#111a33", 700: "#1f2a48" },
+            accent: { 400: "#60a5fa", 500: "#3b82f6", 600: "#2563eb" },
+          },
+          fontFamily: { sans: ["Inter", "system-ui", "sans-serif"] },
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://rsms.me/"><link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+  <style>
+    body { font-feature-settings: "cv02","cv03","cv04","cv11"; }
+    .glass { background: linear-gradient(180deg, rgba(31,42,72,.65), rgba(15,23,42,.7)); backdrop-filter: blur(8px); }
+    .pill  { @apply text-xs px-2 py-0.5 rounded-full font-medium; }
+  </style>
+</head>
+<body class="min-h-screen bg-ink-950 text-slate-100 font-sans">
+
+  <header class="border-b border-ink-700/60 glass sticky top-0 z-10">
+    <div class="max-w-7xl mx-auto px-6 h-14 flex items-center gap-6">
+      <a href="/" class="flex items-center gap-2 text-lg font-semibold">
+        <svg viewBox="0 0 24 24" fill="none" class="w-6 h-6 text-accent-400"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="1.7"/></svg>
+        VPN admin
+      </a>
+      <nav class="flex items-center gap-1 text-sm">
+        {% set page = request.url.path %}
+        <a href="/"               class="px-3 py-1.5 rounded-lg {% if page=='/' %}bg-accent-600 text-white{% else %}text-slate-300 hover:bg-ink-700{% endif %}">Дашборд</a>
+        <a href="/admin/users"    class="px-3 py-1.5 rounded-lg {% if page.startswith('/admin/users') %}bg-accent-600 text-white{% else %}text-slate-300 hover:bg-ink-700{% endif %}">Пользователи</a>
+        <a href="/admin/configs"  class="px-3 py-1.5 rounded-lg {% if page.startswith('/admin/configs') %}bg-accent-600 text-white{% else %}text-slate-300 hover:bg-ink-700{% endif %}">Серверы</a>
+      </nav>
+      <div class="ml-auto text-xs text-slate-400">
+        <a href="/api/docs" class="hover:text-slate-200">API docs</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-6 py-8">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="text-center py-8 text-xs text-slate-500">
+    VPN service — VLESS subscription manager
+  </footer>
+</body>
+</html>
