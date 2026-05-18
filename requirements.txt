@@ -8,3 +8,4 @@ python-multipart==0.0.17
 argon2-cffi==23.1.0
 itsdangerous==2.2.0
 qrcode==7.4.2
+maxminddb==2.6.2

@@ -9,9 +9,16 @@ No WIFI/LTE labels — just the country.
 """
 from __future__ import annotations
 
+import ipaddress
+import logging
+import os
 import re
+import socket
 import urllib.parse
 from dataclasses import dataclass
+from typing import Any
+
+_log = logging.getLogger("naming")
 
 
 # Country (russian) -> emoji flag.
@@ -53,7 +60,27 @@ FLAG_BY_COUNTRY: dict[str, str] = {
     "Мексика": "🇲🇽",
     "Молдова": "🇲🇩",
     "Нидерланды": "🇳🇱",
+    "Новая Зеландия": "🇳🇿",
     "Норвегия": "🇳🇴",
+    "Парагвай": "🇵🇾",
+    "Перу": "🇵🇪",
+    "Филиппины": "🇵🇭",
+    "Чили": "🇨🇱",
+    "Аргентина": "🇦🇷",
+    "Колумбия": "🇨🇴",
+    "Венесуэла": "🇻🇪",
+    "Эквадор": "🇪🇨",
+    "Уругвай": "🇺🇾",
+    "Боливия": "🇧🇴",
+    "Коста-Рика": "🇨🇷",
+    "Пакистан": "🇵🇰",
+    "Бангладеш": "🇧🇩",
+    "Шри-Ланка": "🇱🇰",
+    "Кения": "🇰🇪",
+    "Египет": "🇪🇬",
+    "Нигерия": "🇳🇬",
+    "Марокко": "🇲🇦",
+    "Алжир": "🇩🇿",
     "ОАЭ": "🇦🇪",
     "Польша": "🇵🇱",
     "Португалия": "🇵🇹",
@@ -157,6 +184,7 @@ TIER_BY_COUNTRY: dict[str, int] = {
     "Корея":       3,
     "Малайзия":    3,
     "Мексика":     3,
+    "Новая Зеландия": 3,
     "ОАЭ":         3,
     "Сингапур":    3,
     "Таиланд":     3,
@@ -164,6 +192,69 @@ TIER_BY_COUNTRY: dict[str, int] = {
     "Турция":      3,
     "ЮАР":         3,
     "Япония":       3,
+    "Аргентина":   3,
+    "Бангладеш":   3,
+    "Боливия":     3,
+    "Венесуэла":   3,
+    "Египет":      3,
+    "Кения":       3,
+    "Колумбия":    3,
+    "Коста-Рика":  3,
+    "Марокко":     3,
+    "Нигерия":     3,
+    "Пакистан":    3,
+    "Парагвай":    3,
+    "Перу":        3,
+    "Уругвай":     3,
+    "Филиппины":   3,
+    "Чили":        3,
+    "Шри-Ланка":   3,
+    "Эквадор":     3,
+    "Алжир":       3,
+}
+
+
+# ---------------------------------------------------------------------------
+# ISO 3166 alpha-2 -> russian country name (must match a key in
+# FLAG_BY_COUNTRY so the country survives the rest of the pipeline).
+#
+# This is used as a final fallback when the upstream label has no flag
+# / country hint at all ("TCP, VK [V.O.I.D]", "0080 - Универсальный",
+# etc.) — we geolocate the host's IP via the bundled DB-IP database
+# ("IP Geolocation by DB-IP", CC-BY 4.0) and translate the resulting
+# ISO code into our russian name.
+# ---------------------------------------------------------------------------
+ISO_TO_RU: dict[str, str] = {
+    "AU": "Австралия", "AT": "Австрия", "AZ": "Азербайджан",
+    "AQ": "Антарктида", "AM": "Армения", "BY": "Беларусь",
+    "BE": "Бельгия", "BG": "Болгария", "BR": "Бразилия",
+    "GB": "Великобритания", "HU": "Венгрия", "VN": "Вьетнам",
+    "DE": "Германия", "HK": "Гонконг", "GR": "Греция",
+    "GE": "Грузия", "DK": "Дания", "IL": "Израиль",
+    "IN": "Индия", "ID": "Индонезия", "IR": "Иран",
+    "IE": "Ирландия", "IS": "Исландия", "ES": "Испания",
+    "IT": "Италия", "KZ": "Казахстан", "CA": "Канада",
+    "CY": "Кипр", "CN": "Китай",
+    "KR": "Корея", "KP": "Корея",
+    "LV": "Латвия", "LT": "Литва", "MY": "Малайзия",
+    "MX": "Мексика", "MD": "Молдова", "NL": "Нидерланды",
+    "NZ": "Новая Зеландия",
+    "NO": "Норвегия", "AE": "ОАЭ", "PL": "Польша",
+    "PT": "Португалия", "RU": "Россия", "RO": "Румыния",
+    "RS": "Сербия", "SG": "Сингапур", "SK": "Словакия",
+    "SI": "Словения", "US": "США", "TH": "Таиланд",
+    "TW": "Тайвань", "TR": "Турция", "UZ": "Узбекистан",
+    "UA": "Украина", "FI": "Финляндия", "FR": "Франция",
+    "HR": "Хорватия", "CZ": "Чехия", "CH": "Швейцария",
+    "SE": "Швеция", "EE": "Эстония", "ZA": "ЮАР", "JP": "Япония",
+    # Тier 3 extensions populated alongside FLAG_BY_COUNTRY above.
+    "AR": "Аргентина", "BD": "Бангладеш", "BO": "Боливия",
+    "VE": "Венесуэла", "EG": "Египет", "KE": "Кения",
+    "CO": "Колумбия", "CR": "Коста-Рика", "MA": "Марокко",
+    "NG": "Нигерия", "PK": "Пакистан", "PY": "Парагвай",
+    "PE": "Перу", "UY": "Уругвай", "PH": "Филиппины",
+    "CL": "Чили", "LK": "Шри-Ланка", "EC": "Эквадор",
+    "DZ": "Алжир",
 }
 
 
@@ -236,6 +327,9 @@ TEXT_HINTS: list[tuple[str, str]] = [
     ("ireland", "Ирландия"),
     ("исланд", "Исландия"),
     ("iceland", "Исландия"),
+    ("new zealand", "Новая Зеландия"),
+    ("новая зелан", "Новая Зеландия"),
+    ("polsha", "Польша"),
     ("belg", "Бельгия"),
     ("бельг", "Бельгия"),
     ("bulgar", "Болгария"),
@@ -343,6 +437,8 @@ HOST_HINTS: list[tuple[str, str]] = [
     ("au", "Австралия"),
     ("is", "Исландия"),
     ("no", "Норвегия"),
+    ("nz", "Новая Зеландия"),
+    ("polsha", "Польша"),
     ("lt", "Литва"),
     ("ee", "Эстония"),
     ("cz", "Чехия"),
@@ -394,13 +490,131 @@ def _from_host_hints(host: str) -> str:
     return ""
 
 
+# ---------------------------------------------------------------------------
+# IP-geolocation fallback ("IP Geolocation by DB-IP", CC-BY 4.0).
+#
+# The label / host string-matching pipeline above gets us most of the way,
+# but some upstream lists ship labels like ``TCP, VK [V.O.I.D]`` or
+# ``0080 - Универсальный | 20daluan.eu | @CID_VPN`` where the country is
+# completely unguessable from text alone. For those, we look up the
+# server's IP in a bundled DB-IP country database, then translate the
+# resulting ISO code into a russian country name via ``ISO_TO_RU``.
+#
+# The reader is loaded lazily on first use so the rest of the module
+# stays importable even when the mmdb file is missing (dev / CI).
+# Hostnames that are not raw IPv4/IPv6 are resolved once and cached in
+# process for the lifetime of the worker.
+# ---------------------------------------------------------------------------
+_MMDB_READER: Any = None
+_MMDB_INIT_DONE: bool = False
+_DNS_CACHE: dict[str, str] = {}
+_IP_GEO_CACHE: dict[str, str] = {}
+
+# Defensive cap so a misconfigured DNS resolver can't stall the API for
+# minutes per /sub request. Each unique hostname is only ever resolved
+# once, but the first lookup is still bounded.
+_DNS_TIMEOUT_SEC = 2.0
+
+
+def _get_mmdb_reader() -> Any:
+    """Lazy-init a maxminddb reader against the bundled DB-IP database."""
+    global _MMDB_READER, _MMDB_INIT_DONE
+    if _MMDB_INIT_DONE:
+        return _MMDB_READER
+    _MMDB_INIT_DONE = True
+    path = os.environ.get("DBIP_MMDB_PATH", "/app/dbip-country-lite.mmdb")
+    try:
+        import maxminddb  # type: ignore
+    except ImportError as exc:
+        _log.info("maxminddb not installed, IP geolocation disabled: %s", exc)
+        return None
+    try:
+        _MMDB_READER = maxminddb.open_database(path)
+        _log.info("loaded DB-IP country mmdb from %s", path)
+    except (FileNotFoundError, OSError) as exc:
+        _log.warning("DB-IP mmdb unavailable at %s: %s", path, exc)
+        _MMDB_READER = None
+    return _MMDB_READER
+
+
+def _resolve_to_ip(host: str) -> str:
+    """Return the first IPv4/IPv6 address for ``host`` (or ``host`` itself
+    if it's already a literal IP). Cached and bounded by ``_DNS_TIMEOUT_SEC``
+    for the first lookup of each unique hostname.
+    """
+    if not host:
+        return ""
+    try:
+        ipaddress.ip_address(host)
+        return host
+    except ValueError:
+        pass
+    cached = _DNS_CACHE.get(host)
+    if cached is not None:
+        return cached
+    old_timeout = socket.getdefaulttimeout()
+    socket.setdefaulttimeout(_DNS_TIMEOUT_SEC)
+    try:
+        info = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+        ip = info[0][4][0] if info else ""
+    except (socket.gaierror, OSError, UnicodeError):
+        ip = ""
+    finally:
+        socket.setdefaulttimeout(old_timeout)
+    _DNS_CACHE[host] = ip
+    return ip
+
+
+def _from_ip_geo(host: str) -> str:
+    """Final fallback: country inferred from the host's IP via DB-IP.
+
+    Returns ``""`` if the lookup fails or the resulting ISO code isn't
+    one of the countries we have a flag for (so the entry stays in the
+    "unknown" tail rather than getting a half-broken label).
+    """
+    if not host:
+        return ""
+    cached = _IP_GEO_CACHE.get(host)
+    if cached is not None:
+        return cached
+    reader = _get_mmdb_reader()
+    if reader is None:
+        _IP_GEO_CACHE[host] = ""
+        return ""
+    ip = _resolve_to_ip(host)
+    if not ip:
+        _IP_GEO_CACHE[host] = ""
+        return ""
+    try:
+        info = reader.get(ip)
+    except (ValueError, OSError) as exc:
+        _log.debug("mmdb lookup failed for %s (%s): %s", host, ip, exc)
+        _IP_GEO_CACHE[host] = ""
+        return ""
+    if not info:
+        _IP_GEO_CACHE[host] = ""
+        return ""
+    iso = (info.get("country") or {}).get("iso_code") or ""
+    country = ISO_TO_RU.get(iso, "")
+    _IP_GEO_CACHE[host] = country
+    return country
+
+
 def infer_country(name: str, host: str = "") -> str:
-    """Return russian country name for the given display name + host, or ""."""
+    """Return russian country name for the given display name + host, or "".
+
+    Resolution chain (first non-empty wins):
+      1. Flag emoji embedded in the label (e.g. ``🇩🇪 Frankfurt``).
+      2. Substring text hints inside the label (``germany``, ``герман``).
+      3. Substring host hints (``-de-``, ``de.``, ``openbypass`` → US).
+      4. IP geolocation against the bundled DB-IP database.
+    """
     fixed = _fix_mojibake(name or "")
     return (
         _flag_in(fixed)
         or _from_text_hints(fixed)
         or _from_host_hints(host)
+        or _from_ip_geo(host)
     )
 
 

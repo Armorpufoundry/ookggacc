@@ -22,6 +22,25 @@ RUN curl -fsSL "https://github.com/XTLS/Xray-core/releases/latest/download/Xray-
     && chmod +x /app/xray-bin/xray \
     && rm /tmp/xray.zip
 
+# install DB-IP country-lite database (CC-BY 4.0, "IP Geolocation by DB-IP").
+# Used by shared/naming.py as a final fallback to map server IPs -> country
+# when the upstream label is too generic to parse ("TCP, VK [V.O.I.D]" etc.).
+# DB-IP keeps roughly 6 months of monthly drops live, so we try the current
+# month first and walk backwards if the build runs at the start of the month
+# before that month's file is published.
+RUN set -eux; \
+    for offset in 0 1 2 3 4 5; do \
+        ym=$(date -u -d "${offset} months ago" +%Y-%m); \
+        url="https://download.db-ip.com/free/dbip-country-lite-${ym}.mmdb.gz"; \
+        if curl -fsSL "$url" -o /tmp/dbip.mmdb.gz; then \
+            gunzip -c /tmp/dbip.mmdb.gz > /app/dbip-country-lite.mmdb; \
+            rm /tmp/dbip.mmdb.gz; \
+            echo "fetched dbip-country-lite-${ym}.mmdb"; \
+            break; \
+        fi; \
+    done; \
+    test -s /app/dbip-country-lite.mmdb
+
 # copy code
 COPY shared  /app/shared
 COPY checker /app/checker
