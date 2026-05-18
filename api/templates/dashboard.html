@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Дашборд — VPN admin{% endblock %}
+{% block content %}
+
+<div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+  {% set cards = [
+    ('Всего серверов', stats.total, 'text-slate-200'),
+    ('Рабочих сейчас', stats.valid, 'text-emerald-400'),
+    ('Пользователей',  stats.users, 'text-slate-200'),
+    ('Активных',       stats.active_users, 'text-accent-400'),
+  ] %}
+  {% for label, value, cls in cards %}
+  <div class="glass rounded-2xl p-5 border border-ink-700/60">
+    <div class="text-xs uppercase tracking-wider text-slate-400">{{ label }}</div>
+    <div class="text-3xl font-semibold mt-1 {{ cls }}">{{ value }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+  <div class="lg:col-span-2 glass rounded-2xl p-5 border border-ink-700/60">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-semibold">Последние проверки</h2>
+      <form action="/admin/configs/recheck" method="post" onsubmit="this.querySelector('button').disabled=true; this.querySelector('button').textContent='Проверяю…';">
+        <button class="px-3 py-1.5 rounded-lg bg-accent-600 hover:bg-accent-500 text-white text-sm">
+          Запустить проверку сейчас
+        </button>
+      </form>
+    </div>
+    <table class="w-full text-sm">
+      <thead class="text-slate-400 text-left">
+        <tr><th class="py-2 font-medium">Начало</th><th class="font-medium">Длит.</th><th class="font-medium">Всего</th><th class="font-medium">Валидных</th><th class="font-medium">Удалено</th></tr>
+      </thead>
+      <tbody>
+      {% for c in checks %}
+        <tr class="border-t border-ink-700/40">
+          <td class="py-2">{{ c.started_at | dt }}</td>
+          <td>{% if c.duration_ms %}{{ '%.1f' % (c.duration_ms/1000) }}s{% else %}…{% endif %}</td>
+          <td>{{ c.total }}</td>
+          <td class="text-emerald-400">{{ c.valid }}</td>
+          <td class="text-rose-400">{{ c.removed }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="py-4 text-slate-500 text-center">Пока ни одной проверки не было</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="glass rounded-2xl p-5 border border-ink-700/60">
+    <h2 class="text-lg font-semibold mb-4">Подписка</h2>
+    <p class="text-sm text-slate-400 mb-2">Базовый URL для клиентов:</p>
+    <code class="block bg-ink-900 rounded-lg px-3 py-2 text-xs break-all">{{ public_base }}/sub/&lt;token&gt;</code>
+    <p class="text-xs text-slate-500 mt-3">
+      Токены создаются автоматически при регистрации в Telegram-боте либо вручную на вкладке «Пользователи».
+      Подписка возвращает base64-encoded список валидных VLESS-конфигов и понимается Happ, v2rayN, NekoBox, Streisand, Hiddify и большинством совместимых клиентов.
+    </p>
+  </div>
+
+</div>
+
+<script>
+  // Soft auto-refresh of dashboard counters every 30s.
+  setTimeout(() => location.reload(), 30000);
+</script>
+{% endblock %}

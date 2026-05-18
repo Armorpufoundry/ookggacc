@@ -1,0 +1,16 @@
+[Unit]
+Description=VPN service — VLESS checker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vpn
+WorkingDirectory=/opt/vpn-service
+EnvironmentFile=/opt/vpn-service/.env
+ExecStart=/opt/vpn-service/.venv/bin/python -m checker.main
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

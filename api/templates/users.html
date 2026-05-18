@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Пользователи — VPN admin{% endblock %}
+{% block content %}
+
+<div class="flex items-center justify-between mb-6">
+  <h1 class="text-2xl font-semibold">Пользователи</h1>
+  <details class="relative">
+    <summary class="cursor-pointer px-3 py-1.5 rounded-lg bg-accent-600 hover:bg-accent-500 text-white text-sm list-none">
+      + Создать вручную
+    </summary>
+    <form action="/admin/users/create" method="post"
+          class="absolute right-0 mt-2 w-72 glass border border-ink-700/60 rounded-xl p-4 space-y-3 z-20">
+      <label class="block text-xs text-slate-400">Имя
+        <input name="full_name" class="mt-1 w-full bg-ink-900 rounded-md px-2 py-1.5 text-sm"
+               placeholder="ivan">
+      </label>
+      <label class="block text-xs text-slate-400">Username (необязательно)
+        <input name="username" class="mt-1 w-full bg-ink-900 rounded-md px-2 py-1.5 text-sm"
+               placeholder="ivan">
+      </label>
+      <label class="block text-xs text-slate-400">Срок (дней)
+        <input name="days" type="number" value="30" min="1"
+               class="mt-1 w-full bg-ink-900 rounded-md px-2 py-1.5 text-sm">
+      </label>
+      <button class="w-full bg-accent-600 hover:bg-accent-500 rounded-md py-1.5 text-sm">Создать</button>
+    </form>
+  </details>
+</div>
+
+<div class="glass border border-ink-700/60 rounded-2xl overflow-hidden">
+  <table class="w-full text-sm">
+    <thead class="bg-ink-800/60 text-slate-400 text-left">
+      <tr>
+        <th class="py-2 px-4">ID</th>
+        <th class="py-2 px-2">Имя / username</th>
+        <th class="py-2 px-2">Telegram</th>
+        <th class="py-2 px-2">Создан</th>
+        <th class="py-2 px-2">Истекает</th>
+        <th class="py-2 px-2">Статус</th>
+        <th class="py-2 px-2">Подписка</th>
+        <th class="py-2 px-2 text-right">Действия</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for u in users %}
+      {% set expired = u.expires_at and u.expires_at < now %}
+      <tr class="border-t border-ink-700/40 hover:bg-ink-800/40">
+        <td class="px-4 py-2 text-slate-400">{{ u.id }}</td>
+        <td class="px-2 py-2">
+          <div class="font-medium">{{ u.full_name or '—' }}</div>
+          {% if u.username %}<div class="text-xs text-slate-400">@{{ u.username }}</div>{% endif %}
+        </td>
+        <td class="px-2 py-2 text-xs text-slate-400">
+          {% if u.telegram_id and u.telegram_id > 0 %}{{ u.telegram_id }}{% else %}—{% endif %}
+        </td>
+        <td class="px-2 py-2 text-xs">{{ u.created_at | dt }}</td>
+        <td class="px-2 py-2 text-xs">
+          {% if u.expires_at %}
+            <span class="{{ 'text-rose-400' if expired else 'text-slate-300' }}">{{ u.expires_at | dt }}</span>
+          {% else %}<span class="text-slate-500">∞</span>{% endif %}
+        </td>
+        <td class="px-2 py-2">
+          {% if not u.is_active %}
+            <span class="text-xs px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300">выключен</span>
+          {% elif expired %}
+            <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">истёк</span>
+          {% else %}
+            <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">активен</span>
+          {% endif %}
+        </td>
+        <td class="px-2 py-2">
+          <button onclick="navigator.clipboard.writeText('{{ public_base }}/sub/{{ u.sub_token }}'); this.textContent='скопировано'"
+                  class="text-xs px-2 py-1 rounded-md bg-ink-700 hover:bg-ink-700/70 text-slate-200">
+            копировать ссылку
+          </button>
+        </td>
+        <td class="px-2 py-2 text-right whitespace-nowrap">
+          <form action="/admin/users/{{ u.id }}/extend" method="post" class="inline-block">
+            <input type="hidden" name="days" value="30">
+            <button class="text-xs px-2 py-1 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300">+30д</button>
+          </form>
+          <form action="/admin/users/{{ u.id }}/toggle" method="post" class="inline-block">
+            <button class="text-xs px-2 py-1 rounded-md bg-ink-700 hover:bg-ink-700/70">{{ '⏸' if u.is_active else '▶' }}</button>
+          </form>
+          <form action="/admin/users/{{ u.id }}/rotate" method="post" class="inline-block">
+            <button class="text-xs px-2 py-1 rounded-md bg-ink-700 hover:bg-ink-700/70" title="перевыпустить токен">⟳</button>
+          </form>
+          <form action="/admin/users/{{ u.id }}/delete" method="post" class="inline-block"
+                onsubmit="return confirm('Удалить пользователя {{ u.full_name or u.id }}?');">
+            <button class="text-xs px-2 py-1 rounded-md bg-rose-500/15 hover:bg-rose-500/25 text-rose-300">×</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="py-8 text-center text-slate-500">Ещё ни одного пользователя</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
