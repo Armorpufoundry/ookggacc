@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}Серверы — VPN admin{% endblock %}
+{% block content %}
+
+<div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+  <div>
+    <h1 class="text-2xl font-semibold">Серверы</h1>
+    <div class="text-sm text-slate-400 mt-1">
+      всего <span class="text-slate-200">{{ stats.total }}</span>
+      · рабочих <span class="text-emerald-300">{{ stats.valid }}</span>
+      · в подписке <span class="text-accent-400">{{ stats.promoted or 0 }}</span>
+      · в резерве <span class="text-slate-300">{{ stats.candidates or 0 }}</span>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <button onclick="document.getElementById('upload-panel').classList.toggle('hidden')"
+            class="px-3 py-1.5 rounded-lg bg-accent-600 hover:bg-accent-500 text-white text-sm">
+      ⬆ Загрузить файл
+    </button>
+
+    <form action="/admin/configs/recheck" method="post"
+          onsubmit="this.querySelector('button').disabled=true; this.querySelector('button').textContent='Проверяю…';">
+      <button class="px-3 py-1.5 rounded-lg bg-ink-700 hover:bg-ink-700/70 text-slate-200 text-sm">
+        ↻ Проверить все
+      </button>
+    </form>
+
+    <details class="relative">
+      <summary class="cursor-pointer list-none px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-sm">
+        🗑 Очистить
+      </summary>
+      <div class="absolute right-0 mt-2 w-64 glass border border-ink-700/60 rounded-xl p-3 z-30 space-y-2">
+        <form action="/admin/configs/drop" method="post"
+              onsubmit="return confirm('Удалить все нерабочие (is_valid=0)?');">
+          <input type="hidden" name="target" value="failing">
+          <button class="w-full text-left text-xs px-2 py-1.5 rounded-md hover:bg-ink-700 text-slate-200">
+            Нерабочие (is_valid=0)
+          </button>
+        </form>
+        <form action="/admin/configs/drop" method="post"
+              onsubmit="return confirm('Удалить все, что ни разу не подключилось?');">
+          <input type="hidden" name="target" value="never_ok">
+          <button class="w-full text-left text-xs px-2 py-1.5 rounded-md hover:bg-ink-700 text-slate-200">
+            Ни разу не подключались
+          </button>
+        </form>
+        <form action="/admin/configs/drop" method="post"
+              onsubmit="return confirm('ВНИМАНИЕ: удалить ВСЕ серверы из базы? Это нельзя отменить.');">
+          <input type="hidden" name="target" value="all">
+          <button class="w-full text-left text-xs px-2 py-1.5 rounded-md hover:bg-rose-500/20 text-rose-300">
+            ВСЕ серверы (опасно)
+          </button>
+        </form>
+      </div>
+    </details>
+  </div>
+</div>
+
+<!-- Upload panel ----------------------------------------------------- -->
+<div id="upload-panel" class="hidden glass border border-ink-700/60 rounded-2xl p-5 mb-6">
+  <form id="upload-form" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+    <label class="block text-xs text-slate-400 md:col-span-2">
+      <span class="block mb-1">Файл со списком vless://</span>
+      <input type="file" name="file" accept=".txt,.list,.conf,text/plain" required
+             class="block w-full text-sm text-slate-200 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:bg-accent-600 file:text-white file:text-sm hover:file:bg-accent-500">
+    </label>
+
+    <label class="flex items-center gap-2 text-xs text-slate-300 select-none mt-5">
+      <input type="checkbox" name="speed_check" value="true" class="rounded">
+      <span>Проверить скорость синхронно (медленно, но добавит сразу валидные)</span>
+    </label>
+
+    <label class="block text-xs text-slate-400">
+      <span class="block mb-1">Оставить топ по скорости</span>
+      <input type="number" name="keep_top" value="0" min="0" placeholder="0 = все"
+             class="block w-full bg-ink-900 rounded-md px-2 py-1.5 text-sm">
+    </label>
+
+    <div class="md:col-span-4 flex items-center justify-between gap-3">
+      <p class="text-xs text-slate-500 leading-snug">
+        Из файла берутся только корректные ссылки <code>vless://…</code>. Фильтр качества (SNI, host,
+        reality.pbk) убирает мусор. Затем TCP-пробник отсеивает мертвые хосты. Выжившие попадают в базу,
+        фоновый чекер прогонит их через xray в течение 5 минут.
+      </p>
+      <button type="submit"
+              class="px-4 py-1.5 rounded-lg bg-accent-600 hover:bg-accent-500 text-white text-sm">
+        Загрузить и проверить
+      </button>
+    </div>
+  </form>
+
+  <div id="upload-status" class="hidden mt-4 text-sm"></div>
+</div>
+
+<!-- Filter bar ------------------------------------------------------- -->
+<form method="get" action="/admin/configs" class="flex flex-wrap items-end gap-3 mb-4">
+  <label class="block text-xs text-slate-400 flex-1 min-w-[12rem]">
+    <span class="block mb-1">Поиск (хост / метка)</span>
+    <input name="q" value="{{ q }}" placeholder="apple.com / Россия / …"
+           class="w-full bg-ink-900 rounded-md px-2 py-1.5 text-sm">
+  </label>
+  <label class="block text-xs text-slate-400">
+    <span class="block mb-1">Статус</span>
+    <select name="status" class="bg-ink-900 rounded-md px-2 py-1.5 text-sm">
+      <option value=""        {% if not status %}selected{% endif %}>Все</option>
+      <option value="ok"      {% if status=='ok' %}selected{% endif %}>Рабочие</option>
+      <option value="failing" {% if status=='failing' %}selected{% endif %}>Не работают</option>
+      <option value="never"   {% if status=='never' %}selected{% endif %}>Ни разу не отвечали</option>
+    </select>
+  </label>
+  <label class="block text-xs text-slate-400">
+    <span class="block mb-1">На странице</span>
+    <select name="page_size" class="bg-ink-900 rounded-md px-2 py-1.5 text-sm">
+      {% for n in [25, 50, 100, 200, 500] %}
+        <option value="{{ n }}" {% if page_size==n %}selected{% endif %}>{{ n }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="px-3 py-1.5 rounded-lg bg-accent-600 hover:bg-accent-500 text-white text-sm">
+    Применить
+  </button>
+  {% if q or status %}
+    <a href="/admin/configs" class="text-xs text-slate-400 hover:text-slate-200 ml-1">сбросить</a>
+  {% endif %}
+  <span class="ml-auto text-xs text-slate-500">
+    показано <span class="text-slate-300">{{ configs|length }}</span> из {{ total }}
+  </span>
+</form>
+
+<!-- Configs table ---------------------------------------------------- -->
+<div class="glass border border-ink-700/60 rounded-2xl overflow-hidden">
+  <table class="w-full text-sm">
+    <thead class="bg-ink-800/60 text-slate-400 text-left">
+      <tr>
+        <th class="py-2 px-4">#</th>
+        <th class="py-2 px-2">Хост:Порт</th>
+        <th class="py-2 px-2">Метка</th>
+        <th class="py-2 px-2">Статус</th>
+        <th class="py-2 px-2">Latency</th>
+        <th class="py-2 px-2">RU</th>
+        <th class="py-2 px-2">streak / fails</th>
+        <th class="py-2 px-2">Последний успех</th>
+        <th class="py-2 px-2 text-right">Действия</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for c in configs %}
+      <tr class="border-t border-ink-700/40 hover:bg-ink-800/40">
+        <td class="px-4 py-2 text-slate-500">{{ (current_page-1)*page_size + loop.index }}</td>
+        <td class="px-2 py-2 font-mono text-xs text-slate-300">{{ c.host }}:{{ c.port }}</td>
+        <td class="px-2 py-2 text-xs text-slate-300">{{ c.remark or '—' }}</td>
+        <td class="px-2 py-2">
+          {% if c.is_valid %}
+            <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">ok</span>
+          {% elif c.last_ok_at %}
+            <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">сбой</span>
+          {% else %}
+            <span class="text-xs px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300">мертвый</span>
+          {% endif %}
+        </td>
+        <td class="px-2 py-2 text-xs">
+          {% if c.latency_ms %}<span class="text-emerald-300">{{ c.latency_ms }} ms</span>{% else %}—{% endif %}
+        </td>
+        <td class="px-2 py-2 text-xs">
+          {% if c.last_ru_ok_at %}
+            <span title="через RU SOCKS5 в последние 2ч" class="text-xs px-2 py-0.5 rounded-full bg-accent-600/30 text-accent-400">🇷🇺</span>
+          {% else %}<span class="text-slate-600">—</span>{% endif %}
+        </td>
+        <td class="px-2 py-2 text-xs text-slate-400">
+          <span class="text-emerald-300">{{ c.streak_ok or 0 }}</span> / <span class="text-rose-300">{{ c.fail_count or 0 }}</span>
+        </td>
+        <td class="px-2 py-2 text-xs">{{ c.last_ok_at | dt }}</td>
+        <td class="px-2 py-2 text-right whitespace-nowrap">
+          <form action="/admin/configs/{{ c.id }}/delete" method="post" class="inline-block"
+                onsubmit="return confirm('Удалить {{ c.host }}:{{ c.port }}?');">
+            <button class="text-xs px-2 py-1 rounded-md bg-rose-500/15 hover:bg-rose-500/25 text-rose-300">×</button>
+          </form>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="9" class="py-8 text-center text-slate-500">
+        {% if q or status %}Ничего не найдено{% else %}Серверов пока нет — подождите первой проверки{% endif %}
+      </td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Pagination ------------------------------------------------------- -->
+{% if last_page > 1 %}
+<div class="flex items-center justify-center gap-1 mt-4 text-sm">
+  {% set qs = "&q=" ~ q ~ "&status=" ~ status ~ "&page_size=" ~ page_size %}
+  {% if current_page > 1 %}
+    <a href="?page={{ current_page-1 }}{{ qs }}"
+       class="px-3 py-1 rounded-md bg-ink-700 hover:bg-ink-700/70 text-slate-300">←</a>
+  {% endif %}
+  <span class="px-3 py-1 text-slate-400">страница {{ current_page }} / {{ last_page }}</span>
+  {% if current_page < last_page %}
+    <a href="?page={{ current_page+1 }}{{ qs }}"
+       class="px-3 py-1 rounded-md bg-ink-700 hover:bg-ink-700/70 text-slate-300">→</a>
+  {% endif %}
+</div>
+{% endif %}
+
+<script>
+  // Inline upload with progress feedback — avoid a full-page reload so
+  // the operator sees the breakdown stats from the server.
+  document.getElementById('upload-form')?.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const form   = ev.currentTarget;
+    const fd     = new FormData(form);
+    const btn    = form.querySelector('button[type="submit"]');
+    const status = document.getElementById('upload-status');
+    btn.disabled = true; btn.textContent = 'Загружаю…';
+    status.className = 'mt-4 text-sm text-slate-400';
+    status.classList.remove('hidden');
+    status.textContent = 'Парсю файл, фильтр SNI, TCP-проверка…';
+    try {
+      const r = await fetch('/admin/configs/upload', { method: 'POST', body: fd });
+      const j = await r.json();
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const lines = [
+        `Файл: ${j.filename}`,
+        `Распарсено vless-строк: ${j.parsed}`,
+        `Отбраковано по качеству: ${j.rejected_quality_total}` + (j.rejected_quality_total ? ' (' + Object.entries(j.rejected_quality).map(([k,v]) => k + '=' + v).join(', ') + ')' : ''),
+        `TCP живых: ${j.tcp_alive}, мертвых: ${j.tcp_dead}`,
+        j.speed_check ? `xray-чек: дополнительно отброшено ${j.xray_dead}` : 'xray-чек отложен на фоновый чекер',
+        `Добавлено / обновлено в базе: ${j.added_to_db}`,
+      ];
+      status.className = 'mt-4 text-sm text-emerald-300';
+      status.innerHTML = lines.map(l => '• ' + l).join('<br>') + '<br><br>' +
+        '<a href="/admin/configs" class="underline">обновить таблицу →</a>';
+    } catch (err) {
+      status.className = 'mt-4 text-sm text-rose-300';
+      status.textContent = 'Ошибка загрузки: ' + err.message;
+    } finally {
+      btn.disabled = false; btn.textContent = 'Загрузить и проверить';
+    }
+  });
+</script>
+{% endblock %}

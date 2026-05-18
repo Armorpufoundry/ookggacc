@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SansaraVPN — свежий и быстрый VPN</title>
+  <meta name="description" content="Свежие VLESS-серверы. Автоматически отбираются по скорости и стабильности. Получаешь подписку через Telegram-бот и подключаешь в Happ / v2rayN / NekoBox.">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: { 950: "#0b1020", 900: "#0f172a", 800: "#111a33", 700: "#1f2a48" },
+            accent: { 400: "#60a5fa", 500: "#3b82f6", 600: "#2563eb" },
+          },
+          fontFamily: { sans: ["Inter", "system-ui", "sans-serif"] },
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://rsms.me/"><link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+  <style>
+    body { font-feature-settings: "cv02","cv03","cv04","cv11"; }
+    .glass { background: linear-gradient(180deg, rgba(31,42,72,.65), rgba(15,23,42,.7)); backdrop-filter: blur(8px); }
+    .ring-glow { box-shadow: 0 20px 60px -20px rgba(59,130,246,.5); }
+  </style>
+</head>
+<body class="min-h-screen bg-ink-950 text-slate-100 font-sans antialiased">
+
+  <header class="border-b border-ink-700/40">
+    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center">
+      <a href="/" class="flex items-center gap-2 text-lg font-semibold">
+        <svg viewBox="0 0 24 24" fill="none" class="w-6 h-6 text-accent-400">
+          <path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="1.7"/>
+        </svg>
+        SansaraVPN
+      </a>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-6">
+
+    <!-- HERO -->
+    <section class="pt-20 pb-16 text-center">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-ink-700/60 bg-ink-800/40 text-xs text-slate-300 mb-8">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+        Сейчас работает {{ stats.valid if stats else "—" }} серверов
+      </div>
+      <h1 class="text-5xl md:text-6xl font-bold tracking-tight leading-[1.05]">
+        Свежие VPN-серверы<br>
+        <span class="text-accent-400">без возни с конфигами</span>
+      </h1>
+      <p class="mt-6 text-slate-400 text-lg max-w-2xl mx-auto">
+        Мы собираем сотни VLESS-серверов, отсеиваем мёртвые и медленные,
+        сортируем по скорости и стране. Ты получаешь готовую подписку
+        в Happ / v2rayN / NekoBox одной кнопкой в Telegram.
+      </p>
+      {% if bot_username %}
+      <div class="mt-10 flex flex-col sm:flex-row gap-3 justify-center">
+        <a href="https://t.me/{{ bot_username }}"
+           class="ring-glow inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-accent-600 hover:bg-accent-500 text-white font-medium text-base transition">
+          <svg viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.24 3.64 11.95c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/></svg>
+          Открыть бот в Telegram
+        </a>
+        {% if channel_url %}
+        <a href="{{ channel_url }}"
+           class="inline-flex items-center justify-center px-7 py-3.5 rounded-xl border border-ink-700/60 bg-ink-800/40 hover:bg-ink-700/60 text-slate-200 font-medium text-base transition">
+          Канал с новостями
+        </a>
+        {% endif %}
+      </div>
+      {% endif %}
+    </section>
+
+    <!-- FEATURES -->
+    <section class="pb-20 grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="glass rounded-2xl p-6 border border-ink-700/60">
+        <div class="w-10 h-10 rounded-xl bg-accent-600/20 text-accent-400 flex items-center justify-center mb-4">
+          <svg viewBox="0 0 24 24" fill="none" class="w-5 h-5"><path d="M3 12l3-9 4 18 4-13 4 9h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h3 class="text-lg font-semibold mb-1">Только живые серверы</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">
+          Каждые 5 минут гоняем все конфиги через xray и качаем тестовый файл —
+          сервера, не вытягивающие хотя бы 64 КБ/с, в выдачу не попадают.
+        </p>
+      </div>
+      <div class="glass rounded-2xl p-6 border border-ink-700/60">
+        <div class="w-10 h-10 rounded-xl bg-accent-600/20 text-accent-400 flex items-center justify-center mb-4">
+          <svg viewBox="0 0 24 24" fill="none" class="w-5 h-5"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+        </div>
+        <h3 class="text-lg font-semibold mb-1">Сортировка по скорости</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">
+          Топ-20 самых быстрых вынесены в отдельный блок «⚡ ТОП».
+          Дальше идут сервера сгруппированные по странам — РФ-доступные сверху.
+        </p>
+      </div>
+      <div class="glass rounded-2xl p-6 border border-ink-700/60">
+        <div class="w-10 h-10 rounded-xl bg-accent-600/20 text-accent-400 flex items-center justify-center mb-4">
+          <svg viewBox="0 0 24 24" fill="none" class="w-5 h-5"><path d="M12 22s8-7.5 8-13a8 8 0 10-16 0c0 5.5 8 13 8 13z" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="9" r="2.5" stroke="currentColor" stroke-width="1.7"/></svg>
+        </div>
+        <h3 class="text-lg font-semibold mb-1">Имена и флаги стран</h3>
+        <p class="text-slate-400 text-sm leading-relaxed">
+          Каждый сервер автоматически получает имя «🇨🇨 Страна №N»,
+          даже если в исходной метке страны не было — определяем по IP.
+        </p>
+      </div>
+    </section>
+
+    {% if stats %}
+    <!-- STATS STRIP -->
+    <section class="pb-24">
+      <div class="glass rounded-2xl border border-ink-700/60 p-6 md:p-8 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
+        <div>
+          <div class="text-3xl font-semibold text-slate-100">{{ stats.total }}</div>
+          <div class="text-xs uppercase tracking-wider text-slate-400 mt-1">Серверов всего</div>
+        </div>
+        <div>
+          <div class="text-3xl font-semibold text-emerald-400">{{ stats.valid }}</div>
+          <div class="text-xs uppercase tracking-wider text-slate-400 mt-1">Рабочих сейчас</div>
+        </div>
+        <div>
+          <div class="text-3xl font-semibold text-accent-400">{{ stats.promoted }}</div>
+          <div class="text-xs uppercase tracking-wider text-slate-400 mt-1">В подписке</div>
+        </div>
+        <div>
+          <div class="text-3xl font-semibold text-slate-100">{{ stats.active_users }}</div>
+          <div class="text-xs uppercase tracking-wider text-slate-400 mt-1">Активных пользователей</div>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+  </main>
+
+  <footer class="border-t border-ink-700/40">
+    <div class="max-w-6xl mx-auto px-6 py-6 text-xs text-slate-500 text-center">
+      SansaraVPN · IP Geolocation by <a href="https://db-ip.com" class="hover:text-slate-300">DB-IP</a>
+    </div>
+  </footer>
+</body>
+</html>

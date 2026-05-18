@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+data/
+*.db
+*.db-wal
+*.db-shm
+xray-bin/xray
+xray-bin/*.dat
+xray-bin/xray.zip

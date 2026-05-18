@@ -1,0 +1,43 @@
+version: "3.9"
+
+# Все три сервиса используют один и тот же образ и одну SQLite-базу в volume vpn-data.
+services:
+
+  api:
+    build: .
+    image: vpn-service
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${API_PORT:-8080}:8080"
+    volumes:
+      - vpn-data:/data
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8080"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; urllib.request.urlopen('http://localhost:8080/health', timeout=3); sys.exit(0)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  checker:
+    image: vpn-service
+    depends_on:
+      - api
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - vpn-data:/data
+    command: ["python", "-m", "checker.main"]
+
+  bot:
+    image: vpn-service
+    depends_on:
+      - api
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - vpn-data:/data
+    command: ["python", "-m", "bot.main"]
+
+volumes:
+  vpn-data:
