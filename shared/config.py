@@ -156,6 +156,10 @@ TELEGRAM_ADMINS = [
 SUBSCRIPTION_DAYS_DEFAULT = _env_int("SUBSCRIPTION_DAYS_DEFAULT", 30)
 SUB_PATH = _env("SUB_PATH", "/sub")  # base path for subscription URL
 
+# Bot username (without @). Surfaced on the public landing page as a Telegram
+# deep-link. Optional — landing page falls back to "go to /admin" if empty.
+BOT_USERNAME = _env("BOT_USERNAME", "").lstrip("@")
+
 # Optional: gate the bot behind a public Telegram channel.
 # Set both to "" to disable the gate. To enable, the bot itself must be an
 # administrator of the channel - otherwise ``get_chat_member`` will fail and

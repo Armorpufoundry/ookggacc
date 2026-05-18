@@ -201,10 +201,30 @@ async def health() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Admin dashboard (HTML)
+# Public landing page (no auth) -- previously this route returned the admin
+# dashboard and so popped a Basic Auth dialog on every visit to the root.
+# Now the dashboard lives at /admin (auth-gated) and / is a friendly
+# bot/subscription discovery page anyone can hit.
 # ---------------------------------------------------------------------------
 @app.get("/", response_class=HTMLResponse)
-async def index(request: Request, _: str = Depends(_require_admin)) -> HTMLResponse:
+async def index(request: Request) -> HTMLResponse:
+    return templates.TemplateResponse(
+        "landing.html",
+        {
+            "request": request,
+            "stats": _sub_stats(),
+            "public_base": config.PUBLIC_BASE_URL,
+            "bot_username": config.BOT_USERNAME,
+            "channel_url": config.TELEGRAM_CHANNEL_URL,
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# Admin dashboard (HTML)
+# ---------------------------------------------------------------------------
+@app.get("/admin", response_class=HTMLResponse)
+async def admin_dashboard(request: Request, _: str = Depends(_require_admin)) -> HTMLResponse:
     return templates.TemplateResponse(
         "dashboard.html",
         {

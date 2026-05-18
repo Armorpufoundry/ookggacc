@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SansaraVPN — быстрый VLESS-доступ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: { 950: "#0b1020", 900: "#0f172a", 800: "#111a33", 700: "#1f2a48" },
+            accent: { 400: "#60a5fa", 500: "#3b82f6", 600: "#2563eb" },
+          },
+          fontFamily: { sans: ["Inter", "system-ui", "sans-serif"] },
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://rsms.me/"><link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+  <style>
+    body { font-feature-settings: "cv02","cv03","cv04","cv11"; }
+    .glass { background: linear-gradient(180deg, rgba(31,42,72,.65), rgba(15,23,42,.7)); backdrop-filter: blur(8px); }
+  </style>
+</head>
+<body class="min-h-screen bg-ink-950 text-slate-100 font-sans">
+
+  <header class="border-b border-ink-700/60 glass sticky top-0 z-10">
+    <div class="max-w-7xl mx-auto px-6 h-14 flex items-center gap-6">
+      <a href="/" class="flex items-center gap-2 text-lg font-semibold">
+        <svg viewBox="0 0 24 24" fill="none" class="w-6 h-6 text-accent-400"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="1.7"/></svg>
+        SansaraVPN
+      </a>
+      <nav class="ml-auto flex items-center gap-3 text-sm">
+        {% if bot_username %}
+          <a href="https://t.me/{{ bot_username }}" class="text-slate-300 hover:text-white">Бот</a>
+        {% endif %}
+        {% if channel_url %}
+          <a href="{{ channel_url }}" class="text-slate-300 hover:text-white">Канал</a>
+        {% endif %}
+        <a href="/admin" class="px-3 py-1.5 rounded-lg bg-ink-700/60 hover:bg-ink-700 text-slate-200 text-xs">Админка</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-6 py-16 text-center">
+    <h1 class="text-4xl md:text-5xl font-bold tracking-tight">
+      Быстрый <span class="text-accent-400">VLESS</span>-доступ
+    </h1>
+    <p class="mt-4 text-slate-400 text-lg max-w-2xl mx-auto">
+      Сервис автоматически собирает свежие конфиги, прогоняет их через xray-чек,
+      сортирует по скорости и группирует по странам. В подписке у тебя всегда
+      топ самых быстрых рабочих серверов.
+    </p>
+
+    {% if bot_username %}
+      <div class="mt-10 flex flex-col sm:flex-row gap-3 justify-center">
+        <a href="https://t.me/{{ bot_username }}"
+           class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-accent-600 hover:bg-accent-500 text-white font-medium shadow-lg shadow-accent-600/20">
+          <svg viewBox="0 0 24 24" fill="currentColor" class="w-5 h-5"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.24 3.64 11.95c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"/></svg>
+          Открыть @{{ bot_username }}
+        </a>
+        <a href="/admin"
+           class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-ink-700/60 hover:bg-ink-700 text-slate-200 font-medium">
+          Админка
+        </a>
+      </div>
+    {% else %}
+      <div class="mt-10">
+        <a href="/admin"
+           class="inline-flex items-center justify-center px-6 py-3 rounded-xl bg-accent-600 hover:bg-accent-500 text-white font-medium">
+          Войти в админку
+        </a>
+      </div>
+    {% endif %}
+
+    {% if stats %}
+    <div class="mt-16 grid grid-cols-2 md:grid-cols-4 gap-3 text-left max-w-3xl mx-auto">
+      {% set cards = [
+        ('Всего серверов',  stats.total,        'text-slate-200'),
+        ('Рабочих сейчас',  stats.valid,        'text-emerald-400'),
+        ('В подписке',      stats.promoted,     'text-accent-400'),
+        ('Активных юзеров', stats.active_users, 'text-slate-200'),
+      ] %}
+      {% for label, value, cls in cards %}
+      <div class="glass rounded-2xl p-5 border border-ink-700/60">
+        <div class="text-xs uppercase tracking-wider text-slate-400">{{ label }}</div>
+        <div class="text-2xl font-semibold mt-1 {{ cls }}">{{ value }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </main>
+
+  <footer class="text-center py-8 text-xs text-slate-500">
+    SansaraVPN · IP Geolocation by <a href="https://db-ip.com" class="hover:text-slate-300">DB-IP</a>
+  </footer>
+</body>
+</html>

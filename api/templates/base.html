@@ -29,13 +29,13 @@
 
   <header class="border-b border-ink-700/60 glass sticky top-0 z-10">
     <div class="max-w-7xl mx-auto px-6 h-14 flex items-center gap-6">
-      <a href="/" class="flex items-center gap-2 text-lg font-semibold">
+      <a href="/admin" class="flex items-center gap-2 text-lg font-semibold">
         <svg viewBox="0 0 24 24" fill="none" class="w-6 h-6 text-accent-400"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z" stroke="currentColor" stroke-width="1.7"/></svg>
         VPN admin
       </a>
       <nav class="flex items-center gap-1 text-sm">
         {% set page = request.url.path %}
-        <a href="/"               class="px-3 py-1.5 rounded-lg {% if page=='/' %}bg-accent-600 text-white{% else %}text-slate-300 hover:bg-ink-700{% endif %}">Дашборд</a>
+        <a href="/admin"          class="px-3 py-1.5 rounded-lg {% if page=='/admin' %}bg-accent-600 text-white{% else %}text-slate-300 hover:bg-ink-700{% endif %}">Дашборд</a>
         <a href="/admin/users"    class="px-3 py-1.5 rounded-lg {% if page.startswith('/admin/users') %}bg-accent-600 text-white{% else %}text-slate-300 hover:bg-ink-700{% endif %}">Пользователи</a>
         <a href="/admin/configs"  class="px-3 py-1.5 rounded-lg {% if page.startswith('/admin/configs') %}bg-accent-600 text-white{% else %}text-slate-300 hover:bg-ink-700{% endif %}">Серверы</a>
       </nav>

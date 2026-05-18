@@ -42,6 +42,14 @@ log = logging.getLogger("checker")
 
 
 async def fetch_one_source(url: str) -> str:
+    # ``file://`` URIs are read straight off disk so operators can drop a
+    # vless-list at e.g. /data/sources/top.txt inside the container and have
+    # it re-imported every cycle, exactly like an HTTP source.
+    if url.startswith("file://"):
+        from urllib.parse import unquote, urlparse
+        path = unquote(urlparse(url).path or url[len("file://"):])
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
     async with httpx.AsyncClient(timeout=30) as client:
         r = await client.get(url)
         r.raise_for_status()
