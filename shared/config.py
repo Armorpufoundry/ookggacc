@@ -75,10 +75,21 @@ CHECK_INTERVAL_SEC = _env_int("CHECK_INTERVAL_SEC", 300)  # 5 minutes
 # and removes dead servers quickly without firing up xray. It does NOT mark
 # servers as valid on its own - that still requires the full check.
 TCP_CHECK_INTERVAL_SEC = _env_int("TCP_CHECK_INTERVAL_SEC", 60)  # 1 minute
-# 10s xray+GET timeout matches what Happ tolerates on the phone. With
-# only ~5s the German VPS was wrongly invalidating slower but reachable
-# servers (US/RU/Asia have 200-500ms RTT + Reality handshake + HTTP).
-CHECK_TIMEOUT_SEC = _env_int("CHECK_TIMEOUT_SEC", 10)
+# xray+GET timeout. Anything that needs more than this to return a 24-byte
+# generate_204 response is too slow to be useful and gets rejected.
+# (Previously 10s; that let through borderline-unusable servers.)
+CHECK_TIMEOUT_SEC = _env_int("CHECK_TIMEOUT_SEC", 6)
+# Throughput probe: after generate_204 succeeds we GET a 256 KB payload
+# through the same tunnel and reject the server if it sustains less than
+# ``CHECK_MIN_KBPS``. This is what catches "answers ping but loads pages
+# at 5 KB/s" servers that previously passed the cheap check.
+# Set CHECK_MIN_KBPS=0 to skip the throughput probe entirely.
+CHECK_THROUGHPUT_URL = _env(
+    "CHECK_THROUGHPUT_URL",
+    "https://speed.cloudflare.com/__down?bytes=131072",
+)
+CHECK_THROUGHPUT_TIMEOUT_SEC = _env_int("CHECK_THROUGHPUT_TIMEOUT_SEC", 8)
+CHECK_MIN_KBPS = _env_int("CHECK_MIN_KBPS", 64)
 CHECK_TCP_TIMEOUT_SEC = _env_int("CHECK_TCP_TIMEOUT_SEC", 3)
 # Lower concurrency: the 1-CPU VPS contends badly with many xray processes
 # in parallel, which adds artificial latency and produces false negatives.
@@ -109,10 +120,10 @@ SUBSCRIPTION_UPDATE_INTERVAL_HOURS = _env_int("SUBSCRIPTION_UPDATE_INTERVAL_HOUR
 # over transient checker hiccups so the user's Happ list doesn't churn.
 SUB_STICKY_WINDOW_SEC = _env_int("SUB_STICKY_WINDOW_SEC", 3600)  # 1 hour
 # Drop servers from the subscription whose last measured latency was
-# above this threshold. A 2.5 s GET from a 1-vCPU German VPS is borderline
-# unusable on mobile, so we exclude these to keep the Happ list clean.
-# Set to 0 to disable the filter.
-SUB_MAX_LATENCY_MS = _env_int("SUB_MAX_LATENCY_MS", 2500)
+# above this threshold. Tightened from 2500 ms: anything above ~1.2 s on
+# a small GET is borderline unusable for browsing on mobile, even if it
+# eventually answers. Set to 0 to disable the filter.
+SUB_MAX_LATENCY_MS = _env_int("SUB_MAX_LATENCY_MS", 1200)
 # Cap how many servers per country end up in the subscription. The fastest
 # ``N`` are kept and slower duplicates are dropped. Set to 0 to disable.
 SUB_MAX_PER_COUNTRY = _env_int("SUB_MAX_PER_COUNTRY", 30)
@@ -122,11 +133,10 @@ SUB_MAX_PER_COUNTRY = _env_int("SUB_MAX_PER_COUNTRY", 30)
 # slower row.
 SUB_MAX_PROMOTED = _env_int("SUB_MAX_PROMOTED", 200)
 # Minimum consecutive successful checks before a server is allowed into
-# the promoted pool. 1 = "passed the most recent check". 2 = "passed
-# twice in a row" - stricter, filters out single-shot flukes. The cost
-# of higher values is fewer servers visible to users right after we
-# import a brand new batch.
-MIN_STREAK_OK = _env_int("MIN_STREAK_OK", 1)
+# the promoted pool. Bumped from 1 to 3: "passed three cycles in a row"
+# weeds out flaky servers that answer once then drop out. With a 5-minute
+# cycle that's ~15 minutes of sustained reachability before promotion.
+MIN_STREAK_OK = _env_int("MIN_STREAK_OK", 3)
 # Pull the top-N globally fastest servers out of the country block and
 # put them at the top of the subscription as an "⚡ ТОП" list. Set to 0
 # to skip the top block entirely.

@@ -152,7 +152,22 @@ async def prefilter_tcp(
 
 
 async def check_link(link: VlessLink) -> tuple[bool, float, str]:
-    """Return ``(ok, latency_seconds, error_message)`` for one VLESS link."""
+    """Return ``(ok, latency_seconds, error_message)`` for one VLESS link.
+
+    Two probes run through the tunnel back-to-back:
+
+    1. ``CHECK_TARGET`` (a tiny ``generate_204``-style GET). Confirms the
+       server can establish a connection and produce HTTP. Latency is
+       measured from this probe.
+    2. ``CHECK_THROUGHPUT_URL`` — a small (256 KB by default) payload.
+       If the sustained transfer rate falls below ``CHECK_MIN_KBPS`` the
+       server is rejected. This catches the very common case of a server
+       that answers a 24-byte ping but stalls on real traffic, which is
+       exactly what users mean when they say "loads slowly / drops out".
+
+    Set ``CHECK_MIN_KBPS=0`` (or an empty ``CHECK_THROUGHPUT_URL``) to
+    skip step 2 and keep the old behaviour.
+    """
     import time
 
     start = time.monotonic()
@@ -170,9 +185,32 @@ async def check_link(link: VlessLink) -> tuple[bool, float, str]:
             ) as client:
                 resp = await client.get(config.CHECK_TARGET)
                 latency = time.monotonic() - start
-                if resp.status_code in (200, 204):
-                    return True, latency, ""
-                return False, latency, f"HTTP {resp.status_code}"
+                if resp.status_code not in (200, 204):
+                    return False, latency, f"HTTP {resp.status_code}"
+
+                if (
+                    config.CHECK_MIN_KBPS > 0
+                    and config.CHECK_THROUGHPUT_URL
+                ):
+                    tp_start = time.monotonic()
+                    try:
+                        tp_resp = await client.get(
+                            config.CHECK_THROUGHPUT_URL,
+                            timeout=config.CHECK_THROUGHPUT_TIMEOUT_SEC,
+                        )
+                    except asyncio.TimeoutError:
+                        return False, latency, "throughput_timeout"
+                    except Exception as exc:  # noqa: BLE001
+                        return False, latency, "throughput_err:" + type(exc).__name__
+                    if tp_resp.status_code not in (200, 206):
+                        return False, latency, f"throughput_http_{tp_resp.status_code}"
+                    bytes_read = len(tp_resp.content)
+                    tp_elapsed = max(time.monotonic() - tp_start, 1e-3)
+                    kbps = (bytes_read / 1024.0) / tp_elapsed
+                    if kbps < config.CHECK_MIN_KBPS:
+                        return False, latency, f"low_kbps={int(kbps)}"
+
+                return True, latency, ""
     except asyncio.TimeoutError:
         return False, time.monotonic() - start, "timeout"
     except Exception as exc:  # noqa: BLE001
